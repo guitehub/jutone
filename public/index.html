@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jutone — labo du son</title>
+  <meta name="description" content="Diapason, clavier, accordeur, battements et entraînement de l'oreille — dans le navigateur, avec Tone.js.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M10 2v13a6 6 0 0 0 12 0V2' fill='none' stroke='%23e8b65c' stroke-width='3.5' stroke-linecap='round'/%3E%3Cpath d='M16 21v9' stroke='%23e8b65c' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/jutone.css">
+  <script src="vendor/Tone.js"></script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#diapason">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M10 2v13a6 6 0 0 0 12 0V2" />
+        <path d="M16 21v9" />
+      </svg>
+      <span>
+        <strong>Jutone</strong>
+        <small>labo du son · un diapason qui a grandi</small>
+      </span>
+    </a>
+
+    <div class="globals">
+      <label class="field" title="Fréquence du La de référence : 440 Hz (norme ISO), 442 (beaucoup d'orchestres), 415 (musique baroque)…">
+        <span>La<sub>4</sub> =</span>
+        <input id="a4" type="number" min="380" max="480" step="0.5" list="a4-presets">
+        <span>Hz</span>
+        <datalist id="a4-presets">
+          <option value="415">baroque</option>
+          <option value="432"></option>
+          <option value="440">ISO 16</option>
+          <option value="442">orchestre</option>
+          <option value="444"></option>
+        </datalist>
+      </label>
+      <label class="field vol" title="Volume général">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" fill="none" /></svg>
+        <input id="master-vol" type="range" min="-60" max="0" step="1" aria-label="Volume général">
+      </label>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <a href="#diapason" role="tab">Diapason</a>
+      <a href="#clavier" role="tab">Clavier</a>
+      <a href="#accordeur" role="tab">Accordeur</a>
+      <a href="#battements" role="tab">Battements</a>
+      <a href="#oreille" role="tab">Oreille</a>
+      <a href="#ambiances" role="tab" id="tab-amb">Ambiances</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ================================================= DIAPASON -->
+    <section id="diapason" class="panel" role="tabpanel">
+      <div class="grid-2">
+        <div class="card readout-card">
+          <button id="fork-play" class="big-play" aria-pressed="false" title="Lecture / arrêt (Espace)">
+            <svg viewBox="0 0 24 24" class="i-play"><path d="M8 5v14l11-7z" /></svg>
+            <svg viewBox="0 0 24 24" class="i-stop"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
+          </button>
+          <div class="readout" id="fork-readout" tabindex="0" title="Molette ou glisser verticalement pour ajuster · Maj = fin">
+            <div class="freq"><span id="fork-freq">261.63</span><small>Hz</small></div>
+            <div class="note-line">
+              <span id="fork-note" class="note">C4</span>
+              <span id="fork-solfege" class="solfege" title="Notation française (le La 440 Hz est un La3)">Do3</span>
+              <span id="fork-cents" class="cents">+0.0 ¢</span>
+            </div>
+            <div class="cents-meter" aria-hidden="true">
+              <i style="left:0">−50</i><i style="left:50%">0</i><i style="left:100%">+50</i>
+              <div class="needle" id="fork-needle"></div>
+            </div>
+          </div>
+          <div class="nudges" id="fork-nudges">
+            <button data-cents="-1200" title="Octave en dessous">−8ve</button>
+            <button data-cents="-100" title="Demi-ton en dessous">−½t</button>
+            <button data-cents="-10">−10¢</button>
+            <button data-cents="-1">−1¢</button>
+            <button data-snap title="Recaler sur la note la plus proche">◎</button>
+            <button data-cents="1">+1¢</button>
+            <button data-cents="10">+10¢</button>
+            <button data-cents="100" title="Demi-ton au-dessus">+½t</button>
+            <button data-cents="1200" title="Octave au-dessus">+8ve</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Fréquence</h3>
+          <div class="slider-row">
+            <span class="mono">20</span>
+            <input type="range" id="fork-range" min="0" max="1000" step="1" aria-label="Fréquence (échelle logarithmique)">
+            <span class="mono">2000</span>
+          </div>
+          <div class="row">
+            <label class="field">
+              <input type="number" id="fork-input" min="20" max="2000" step="0.01" aria-label="Fréquence en hertz">
+              <span>Hz</span>
+            </label>
+            <label class="field">
+              <span>ou note</span>
+              <input type="text" id="fork-note-input" placeholder="A4, C#3…" size="6" aria-label="Nom de note">
+            </label>
+          </div>
+          <label class="check"><input type="checkbox" id="fork-glide"> Glissando <input type="range" id="fork-glide-time" min="0.02" max="2" step="0.02" value="0.4" aria-label="Durée du glissando"> <span id="fork-glide-label" class="mono">0.40 s</span></label>
+
+          <h3>Timbre</h3>
+          <div class="seg" id="fork-wave" role="radiogroup">
+            <button data-wave="sine" aria-checked="true" title="Sinusoïde : le son pur d'un vrai diapason">
+              <svg viewBox="0 0 40 20"><path d="M0 10 Q5 0 10 10 T20 10 T30 10 T40 10" /></svg>sinus</button>
+            <button data-wave="triangle"><svg viewBox="0 0 40 20"><path d="M0 10 L5 2 L15 18 L25 2 L35 18 L40 10" /></svg>triangle</button>
+            <button data-wave="square"><svg viewBox="0 0 40 20"><path d="M0 18 V2 H10 V18 H20 V2 H30 V18 H40" /></svg>carré</button>
+            <button data-wave="sawtooth"><svg viewBox="0 0 40 20"><path d="M0 18 L10 2 V18 L20 2 V18 L30 2 V18 L40 2" /></svg>scie</button>
+            <button data-wave="custom" title="Additionne les harmoniques à la main"><svg viewBox="0 0 40 20"><path d="M4 18V4M12 18V9M20 18V12M28 18V7M36 18V14" /></svg>harmoniques</button>
+          </div>
+          <div class="drawbars" id="fork-drawbars" hidden></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Notes</h3>
+          <div class="octave-ctl">
+            <button id="fork-oct-down" aria-label="Octave en dessous">‹</button>
+            <span>octave <b id="fork-oct">4</b></span>
+            <button id="fork-oct-up" aria-label="Octave au-dessus">›</button>
+          </div>
+        </div>
+        <div class="note-buttons" id="fork-notes"></div>
+      </div>
+
+      <div class="card scope-card">
+        <div class="card-head">
+          <h3>Ce que tu entends</h3>
+          <div class="seg small" id="fork-scope-mode">
+            <button data-mode="wave" aria-checked="true">onde</button>
+            <button data-mode="spectrum">spectre</button>
+          </div>
+        </div>
+        <canvas id="fork-scope"></canvas>
+      </div>
+      <p class="rip" id="fork-rip" hidden>R.I.P tes oreilles au-dessus de ~1000 Hz</p>
+    </section>
+
+    <!-- ================================================= CLAVIER -->
+    <section id="clavier" class="panel" role="tabpanel" hidden>
+      <div class="card">
+        <div class="toolbar">
+          <label class="field"><span>Son</span><select id="kb-preset"></select></label>
+          <label class="field"><span>Réverb</span><input type="range" id="kb-reverb" min="0" max="1" step="0.01" value="0.25"></label>
+          <div class="octave-ctl">
+            <button id="kb-oct-down" aria-label="Octave en dessous">‹</button>
+            <span>octave <b id="kb-oct">3</b></span>
+            <button id="kb-oct-up" aria-label="Octave au-dessus">›</button>
+          </div>
+          <button id="kb-sustain" class="toggle" aria-pressed="false" title="Pédale de sustain (Espace)">Sustain</button>
+          <span class="spacer"></span>
+          <button id="kb-rec" class="toggle rec" aria-pressed="false">● Enregistrer</button>
+          <button id="kb-replay" disabled>▶ Rejouer</button>
+        </div>
+      </div>
+
+      <div class="chord-display card">
+        <div class="chord-symbol" id="kb-chord">—</div>
+        <div class="chord-meta">
+          <div id="kb-chord-label" class="muted">Joue plusieurs notes : l'accord s'affiche ici.</div>
+          <div id="kb-notes" class="mono"></div>
+        </div>
+      </div>
+
+      <div class="piano-wrap">
+        <div class="piano" id="piano"></div>
+      </div>
+      <p class="hint">Clavier d'ordinateur : la rangée <kbd id="kb-hint-white">Q S D F G H J K L M</kbd> joue les touches blanches,
+        <kbd id="kb-hint-black">Z E T Y U O P</kbd> les noires · <kbd>←</kbd> <kbd>→</kbd> changent d'octave · <kbd>Espace</kbd> sustain.</p>
+    </section>
+
+    <!-- ================================================= ACCORDEUR -->
+    <section id="accordeur" class="panel" role="tabpanel" hidden>
+      <div class="card">
+        <div class="toolbar">
+          <button id="tu-start" class="primary">🎤 Activer le micro</button>
+          <label class="field"><span>Instrument</span><select id="tu-instrument"></select></label>
+          <div class="strings" id="tu-strings"></div>
+        </div>
+      </div>
+
+      <div class="grid-2 tuner-grid">
+        <div class="card gauge-card">
+          <svg class="gauge" id="tu-gauge" viewBox="0 0 300 180" aria-hidden="true">
+            <path class="arc" d="M30 160 A120 120 0 0 1 270 160" />
+            <path class="arc-good" d="M30 160 A120 120 0 0 1 270 160" />
+            <g id="tu-ticks"></g>
+            <line id="tu-needle" class="g-needle" x1="150" y1="160" x2="150" y2="52" />
+            <circle cx="150" cy="160" r="7" class="hub" />
+          </svg>
+          <div class="tuner-note">
+            <span id="tu-note">—</span>
+            <span id="tu-solfege" class="solfege"></span>
+          </div>
+          <div class="tuner-sub mono"><span id="tu-freq">— Hz</span> · <span id="tu-cents">— ¢</span></div>
+          <div class="tuner-status" id="tu-status">Micro inactif</div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>Justesse dans le temps</h3>
+            <button id="tu-ref" title="Joue la note cible avec le diapason">♪ Note de référence</button>
+          </div>
+          <canvas id="tu-history"></canvas>
+          <div class="card-head" style="margin-top:.8rem">
+            <h3>Signal du micro</h3>
+            <span class="level"><span id="tu-level"></span></span>
+          </div>
+          <canvas id="tu-scope" class="short"></canvas>
+        </div>
+      </div>
+      <p class="hint">Détection de hauteur par l'algorithme YIN (de Cheveigné &amp; Kawahara, 2002), calculée en direct dans la page. Rien n'est envoyé nulle part.</p>
+    </section>
+
+    <!-- ================================================= BATTEMENTS -->
+    <section id="battements" class="panel" role="tabpanel" hidden>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Deux diapasons</h3>
+          <div class="form-grid">
+            <label>Note de base</label>
+            <select id="bt-base"></select>
+            <label>Intervalle</label>
+            <select id="bt-interval"></select>
+            <label>Accord</label>
+            <div class="seg small" id="bt-tuning">
+              <button data-tuning="equal" aria-checked="true" title="Comme un piano : toutes les tonalités se valent, aucun intervalle n'est pur (sauf l'octave)">tempérament égal</button>
+              <button data-tuning="just" title="Rapports de nombres entiers : les intervalles sonnent purs, sans battements">intonation juste</button>
+            </div>
+            <label>Désaccord</label>
+            <div class="slider-row">
+              <input type="range" id="bt-detune" min="-30" max="30" step="0.1" value="0">
+              <span id="bt-detune-label" class="mono">+0.0 ¢</span>
+            </div>
+          </div>
+          <label class="check"><input type="checkbox" id="bt-binaural"> Un diapason par oreille (casque : battements binauraux)</label>
+          <div class="row" style="margin-top:1rem">
+            <button id="bt-play" class="primary" aria-pressed="false">▶ Écouter</button>
+          </div>
+        </div>
+        <div class="card bt-readout">
+          <div class="pulse-wrap">
+            <div class="pulse" id="bt-pulse"></div>
+          </div>
+          <dl class="stats">
+            <dt>Diapason 1</dt><dd id="bt-f1" class="mono">—</dd>
+            <dt>Diapason 2</dt><dd id="bt-f2" class="mono">—</dd>
+            <dt>Battements</dt><dd id="bt-beat" class="mono big">—</dd>
+            <dt>Écart à l'intervalle pur</dt><dd id="bt-dev" class="mono">—</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="card scope-card">
+        <div class="card-head">
+          <h3>Somme des deux ondes sur 2 secondes</h3>
+          <span class="muted small" id="bt-caption"></span>
+        </div>
+        <canvas id="bt-canvas"></canvas>
+      </div>
+
+      <div class="card prose">
+        <h3>Pourquoi ça « bat » ?</h3>
+        <p>Deux sons de fréquences très proches s'additionnent tantôt en phase (le son se renforce), tantôt en opposition (il s'annule). Le volume ondule alors <b>|f₁ − f₂|</b> fois par seconde : ce sont les <em>battements</em>. Les accordeurs de piano s'en servent depuis des siècles : quand les battements disparaissent, l'unisson est juste.</p>
+        <p>Pour un intervalle p/q (une quinte = 3/2), ce sont les harmoniques qui se rencontrent : le 2ᵉ harmonique de la note du haut et le 3ᵉ de celle du bas battent à <b>|q·f₂ − p·f₁|</b> par seconde.</p>
+        <p>Essaie la <b>quinte</b> puis la <b>tierce majeure</b> en tempérament égal, puis en intonation juste : la quinte du piano est presque pure (2 cents d'écart), sa tierce est fausse de 14 cents et bat franchement. Douze quintes pures ne retombent jamais tout à fait sur sept octaves : le tempérament égal répartit l'erreur partout, c'est le prix à payer pour jouer dans toutes les tonalités.</p>
+      </div>
+    </section>
+
+    <!-- ================================================= OREILLE -->
+    <section id="oreille" class="panel" role="tabpanel" hidden>
+      <div class="card">
+        <div class="toolbar">
+          <div class="seg" id="ear-mode">
+            <button data-mode="interval" aria-checked="true">Intervalles</button>
+            <button data-mode="chord">Accords</button>
+            <button data-mode="note">Notes</button>
+          </div>
+          <div class="seg small" id="ear-level">
+            <button data-level="easy" aria-checked="true">facile</button>
+            <button data-level="hard">tout</button>
+          </div>
+          <span class="spacer"></span>
+          <div class="score mono">
+            <span title="Bonnes réponses / questions"><b id="ear-score">0</b>/<span id="ear-total">0</span></span>
+            <span title="Série en cours">🔥 <b id="ear-streak">0</b></span>
+            <span title="Meilleure série">🏆 <b id="ear-best">0</b></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card ear-stage">
+        <p class="ear-prompt" id="ear-prompt">Prêt ?</p>
+        <div class="row center">
+          <button id="ear-new" class="primary">Nouvelle question</button>
+          <button id="ear-replay" disabled>↻ Réécouter</button>
+        </div>
+        <div class="answers" id="ear-answers"></div>
+        <p class="ear-feedback" id="ear-feedback" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- ================================================= AMBIANCES -->
+    <section id="ambiances" class="panel" role="tabpanel" hidden>
+      <div class="card amb-master">
+        <button id="amb-play" class="big-play" aria-pressed="false" title="Tout lancer / tout mettre en pause">
+          <svg viewBox="0 0 24 24" class="i-play"><path d="M8 5v14l11-7z" /></svg>
+          <svg viewBox="0 0 24 24" class="i-stop"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+        </button>
+        <div class="amb-scenes-wrap">
+          <h3>Scènes</h3>
+          <div class="scenes" id="amb-scenes"></div>
+        </div>
+        <div class="amb-tools">
+          <label class="field" title="Volume de toutes les ambiances"><span>Volume</span><input type="range" id="amb-vol" min="-40" max="6" step="1" value="0"></label>
+          <div class="eq" title="Égaliseur 3 bandes (Tone.EQ3)">
+            <label><input type="range" id="amb-eq-low" min="-18" max="12" step="1" value="0" orient="vertical"><span>grave</span></label>
+            <label><input type="range" id="amb-eq-mid" min="-18" max="12" step="1" value="0" orient="vertical"><span>médium</span></label>
+            <label><input type="range" id="amb-eq-high" min="-18" max="12" step="1" value="0" orient="vertical"><span>aigu</span></label>
+          </div>
+          <div class="amb-buttons">
+            <label class="field" title="Fondu de sortie sur la dernière minute, puis arrêt"><span>⏾ Minuteur</span>
+              <select id="amb-timer">
+                <option value="0">non</option><option value="15">15 min</option><option value="30">30 min</option>
+                <option value="45">45 min</option><option value="60">1 h</option><option value="90">1 h 30</option>
+              </select>
+              <span id="amb-countdown" class="mono"></span>
+            </label>
+            <button id="amb-evolve" class="toggle" aria-pressed="false" title="Les volumes dérivent doucement, pour que ça ne tourne jamais en boucle">∿ Évolution lente</button>
+            <button id="amb-random" title="Un mélange au hasard">🎲 Surprise</button>
+            <button id="amb-share" title="Copier un lien qui recrée ce mélange">🔗 Partager</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card scope-card">
+        <div class="card-head">
+          <h3>Spectrogramme</h3>
+          <span class="muted small">le temps défile vers la gauche · grave en bas · plus c'est clair, plus c'est fort</span>
+        </div>
+        <canvas id="amb-spectro" class="spectro"></canvas>
+      </div>
+
+      <div class="mixer" id="amb-mixer"></div>
+      <p class="hint">Rien n'est enregistré : tout est synthétisé en direct par Tone.js (bruits filtrés, LFO, synthés FM, membranes, boucles aléatoires sur le Transport). L'ambiance continue quand tu changes d'onglet : joue du clavier sous la pluie.</p>
+    </section>
+  </main>
+  <div class="flash" id="flash" aria-hidden="true"></div>
+
+  <footer>
+    <p>Jutone v2 · <a href="https://tonejs.github.io/" target="_blank" rel="noopener">Tone.js</a> ·
+      commencé en mai 2020 avec un oscillateur, un slider et huit boutons :
+      <a href="2020/">voir la version d'origine</a></p>
+  </footer>
+</body>
+</html>
